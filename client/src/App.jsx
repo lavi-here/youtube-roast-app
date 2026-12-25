@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { LogOut } from 'lucide-react';
 import Landing from './components/Landing.jsx';
 import Dashboard from './components/Dashboard.jsx';
+import { STATIC_PERSONA_LIST, generateClientDemoRoast } from './utils/demoFallback.js';
 
 const LOADING_QUIPS = [
   'reading your cursed watch history...',
@@ -12,7 +13,8 @@ const LOADING_QUIPS = [
 
 export default function App() {
   const [auth, setAuth] = useState({ authenticated: false, user: null, capabilities: { googleOAuth: false, geminiApi: false } });
-  const [personas, setPersonas] = useState([]);
+  const [staticMode, setStaticMode] = useState(false);
+  const [personas, setPersonas] = useState(STATIC_PERSONA_LIST);
   const [activePersonaId, setActivePersonaId] = useState(null);
   const [intensity, setIntensity] = useState('unhinged');
   const [result, setResult] = useState(null);
@@ -32,30 +34,40 @@ export default function App() {
           fetch('/api/auth/me', { credentials: 'include' }),
           fetch('/api/demo/personas'),
         ]);
+        if (!meRes.ok || !personaRes.ok) throw new Error('API unavailable');
         const me = await meRes.json();
         const pData = await personaRes.json();
         setAuth(me);
-        setPersonas(pData.personas || []);
+        setPersonas(pData.personas || STATIC_PERSONA_LIST);
+        setStaticMode(false);
 
         const params = new URLSearchParams(window.location.search);
         if (params.get('auth') === 'ok' && me.authenticated) {
-          runRoast({ intensity: 'unhinged', personaId: null });
+          runRoast({ intensity: 'unhinged', personaId: null, forceStatic: false });
           window.history.replaceState({}, '', '/');
         } else if (params.get('auth') && params.get('auth') !== 'ok') {
           setError(`Google sign-in did not complete (${params.get('auth')}). Try again or use Demo Mode.`);
           window.history.replaceState({}, '', '/');
         }
       } catch {
-        setError('Could not connect to the backend API on port 4000. Make sure npm run dev is running.');
+        // Static hosting fallback (e.g. GitHub Pages preview with no backend server)
+        setStaticMode(true);
+        setPersonas(STATIC_PERSONA_LIST);
       }
     }
     bootstrap();
   }, []);
 
-  async function runRoast({ intensity: targetIntensity = intensity, personaId = activePersonaId } = {}) {
+  async function runRoast({ intensity: targetIntensity = intensity, personaId = activePersonaId, forceStatic = staticMode } = {}) {
     setLoading(true);
     setError('');
     try {
+      if (forceStatic) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+        setResult(generateClientDemoRoast(personaId || 'lore-goblin', targetIntensity));
+        return;
+      }
+
       const res = await fetch('/api/roast', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -66,7 +78,13 @@ export default function App() {
       if (!res.ok) throw new Error(data.error || 'Roast generation failed');
       setResult(data);
     } catch (err) {
-      setError(err.message);
+      if (!forceStatic) {
+        setStaticMode(true);
+        setResult(generateClientDemoRoast(personaId || 'lore-goblin', targetIntensity));
+        notify('SWITCHED TO DEMO PREVIEW MODE');
+      } else {
+        setError(err.message);
+      }
     } finally {
       setLoading(false);
     }
@@ -83,15 +101,21 @@ export default function App() {
   }
 
   function handleGoogleLogin() {
-    if (!auth.capabilities.googleOAuth) {
-      setError('Google OAuth is not configured in .env yet. Copy .env.example to .env and add your Google Cloud credentials, or jump into Demo Mode.');
+    if (staticMode || !auth.capabilities.googleOAuth) {
+      setError(
+        staticMode
+          ? 'Live Google OAuth requires the Express backend (deploy via render.yaml or run locally with .env). Try any Demo Persona below!'
+          : 'Google OAuth is not configured in .env yet. Copy .env.example to .env and add your Google Cloud credentials, or jump into Demo Mode.'
+      );
       return;
     }
     window.location.href = '/api/auth/google';
   }
 
   async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+    if (!staticMode) {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+    }
     setAuth(prev => ({ ...prev, authenticated: false, user: null }));
     setResult(null);
     setActivePersonaId(null);
@@ -122,8 +146,8 @@ export default function App() {
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center' }}>
-            <span className={`pill ${auth.capabilities.geminiApi ? 'pill-lime' : 'pill-yellow'}`}>
-              GEMINI: {auth.capabilities.geminiApi ? 'LIVE' : 'DEMO ENGINE'}
+            <span className={`pill ${staticMode ? 'pill-cyan' : auth.capabilities.geminiApi ? 'pill-lime' : 'pill-yellow'}`}>
+              {staticMode ? 'STATIC PREVIEW · DEMO MODE' : `GEMINI: ${auth.capabilities.geminiApi ? 'LIVE' : 'DEMO ENGINE'}`}
             </span>
             {auth.authenticated && (
               <>
