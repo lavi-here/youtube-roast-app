@@ -2,7 +2,13 @@
 
 A full-stack, neo-brutalist **YouTube Roast Web App** with an unhinged Gen Z aesthetic. Users sign in securely via **Google OAuth 2.0**, the Express backend fetches their recent **liked videos, subscriptions, and playlists** using the **YouTube Data API v3**, and **Google Gemini API** delivers a ruthless roast, **Brain Rot Score (0–100)**, top **Red Flags**, and an **Existential Personality Diagnosis** — plus a downloadable PNG share card!
 
-> **Instant Demo Mode:** If you don't have Google Cloud / Gemini API keys configured yet, **ROTCHECK** detects that automatically and unlocks 3 hilarious demo personas so the entire dashboard works out of the box.
+## Live Preview
+
+- **Interactive Demo Preview (GitHub Pages):** [https://lavi-here.github.io/youtube-roast-app/](https://lavi-here.github.io/youtube-roast-app/)
+- Runs all 3 demo personas, intensity switcher (`Mild` / `Unhinged` / `Nuclear`), copyable roast summary, and Canvas PNG share-card download directly in the browser.
+- **Full-Stack Deployment (Google OAuth + YouTube API + Gemini):** Includes a ready-to-use [`render.yaml`](./render.yaml) blueprint for deploying the Express server + built frontend together on Render.
+
+> **Instant Demo Mode:** If you don't have Google Cloud / Gemini API keys configured yet (or are viewing the GitHub Pages preview), **ROTCHECK** detects that automatically and unlocks 3 hilarious demo personas so the entire dashboard works out of the box.
 
 ## Features
 
@@ -21,6 +27,7 @@ A full-stack, neo-brutalist **YouTube Roast Web App** with an unhinged Gen Z aes
 - **Frontend:** React 19, Vite 6, Lucide Icons, custom Neo-Brutalist CSS + Canvas PNG generator
 - **Backend:** Node.js, Express 5, `express-session`, `cors`, `dotenv`
 - **APIs:** Google OAuth 2.0, YouTube Data API v3, Gemini API (`gemini-2.5-flash`)
+- **Deployment:** GitHub Actions → GitHub Pages (frontend preview) · Render (`render.yaml`, full-stack)
 - **Testing:** Node.js built-in test runner (`node --test`)
 
 ## Quick Start
@@ -49,6 +56,12 @@ Open `http://localhost:5173` in your browser!
    ```
 5. Get a Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey).
 6. Add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GEMINI_API_KEY` to `.env`, then restart `npm run dev`.
+
+## Deploying Full-Stack on Render
+
+1. Create a new **Blueprint** on [Render](https://render.com/) connected to this repository — it automatically reads `render.yaml`.
+2. Fill in `CLIENT_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` (`https://<your-service>.onrender.com/api/auth/google/callback`), and `GEMINI_API_KEY`.
+3. Add that same production callback URL to your Google Cloud OAuth 2.0 Client ID's authorized redirect URIs.
 
 ## Scripts
 
